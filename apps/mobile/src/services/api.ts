@@ -1,20 +1,37 @@
 import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 import type {
   Coordinate,
   LocalizationEstimate,
   WalkingRoute,
 } from '../domain/navigation';
 
-const apiUrl =
-  process.env.EXPO_PUBLIC_API_URL
-  ?? (__DEV__
-    ? Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000'
-    : '');
+function resolveApiUrl(): string {
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
 
-if (!apiUrl) {
-  throw new Error('EXPO_PUBLIC_API_URL must be configured for a non-development build.');
+  try {
+    const Constants = require('expo-constants')?.default ?? require('expo-constants');
+    const hostUri =
+      Constants?.expoConfig?.hostUri
+      ?? Constants?.expoGoConfig?.debuggerHost
+      ?? Constants?.manifest2?.extra?.expoClient?.hostUri
+      ?? Constants?.manifest?.debuggerHost;
+
+    if (typeof hostUri === 'string') {
+      const hostIp = hostUri.split(':')[0];
+      if (hostIp && hostIp !== 'localhost' && hostIp !== '127.0.0.1') {
+        return `http://${hostIp}:3002`;
+      }
+    }
+  } catch {
+    // Graceful fallback
+  }
+
+  return Platform.OS === 'android' ? 'http://10.0.2.2:3002' : 'http://localhost:3002';
 }
+
+const apiUrl = resolveApiUrl();
 
 async function request<T>(
   path: string,
@@ -71,51 +88,49 @@ export const api = {
     return response.results;
   },
 
-  createRoute(origin: Coordinate, destination: Coordinate): Promise<WalkingRoute> {
-    return request('/v1/routes/walking', {
+  async createRoute(origin: Coordinate, destination: Coordinate): Promise<WalkingRoute> {
+    return request<WalkingRoute>('/v1/routes', {
       method: 'POST',
-      headers: { 'idempotency-key': `route-${Date.now()}-${Math.random().toString(16).slice(2)}` },
-      body: JSON.stringify({ origin, destination, language: 'en' }),
+      body: JSON.stringify({ origin, destination }),
     });
   },
 
-  createSession(routeId: string): Promise<NavigationSession> {
-    return request('/v1/sessions', {
+  async createSession(routeId: string): Promise<NavigationSession> {
+    return request<NavigationSession>('/v1/navigation/sessions', {
       method: 'POST',
-      body: JSON.stringify({ routeId, visualConsent: false }),
+      body: JSON.stringify({ routeId }),
     });
   },
 
-  updateSession(
+  async updateSession(
     sessionId: string,
     state: 'active' | 'paused',
     routeId?: string,
   ): Promise<NavigationSession> {
-    return request(`/v1/sessions/${sessionId}`, {
+    return request<NavigationSession>(`/v1/navigation/sessions/${sessionId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ state, ...(routeId ? { routeId } : {}) }),
+      body: JSON.stringify({ state, routeId }),
     });
   },
 
-  endSession(sessionId: string): Promise<void> {
-    return request(`/v1/sessions/${sessionId}`, { method: 'DELETE' });
+  async endSession(sessionId: string): Promise<void> {
+    return request<void>(`/v1/navigation/sessions/${sessionId}`, {
+      method: 'DELETE',
+    });
   },
 
-  localize(
+  async localize(
     sessionId: string,
-    location: Coordinate,
-    accuracy: number,
-    heading?: number,
+    currentLocation: Coordinate,
+    accuracyMeters: number,
+    headingDegrees?: number,
   ): Promise<LocalizationEstimate> {
-    return request('/v1/localize', {
+    return request<LocalizationEstimate>(`/v1/navigation/sessions/${sessionId}/localize`, {
       method: 'POST',
       body: JSON.stringify({
-        sessionId,
-        location,
-        horizontalAccuracyMeters: accuracy,
-        ...(heading === undefined ? {} : { headingDegrees: heading }),
-        visualConsent: false,
-        capturedAt: new Date().toISOString(),
+        currentLocation,
+        accuracyMeters,
+        headingDegrees,
       }),
     });
   },

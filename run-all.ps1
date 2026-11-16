@@ -18,6 +18,14 @@ if (-not (Test-Path ".env")) {
     Write-Host "[.env] configuration detected." -ForegroundColor DarkGray
 }
 
+# Auto-detect Wi-Fi LAN IP to bypass Hyper-V / WSL virtual switches
+$lanIp = & node.exe scripts/detect-ip.mjs
+if ($lanIp -and $lanIp -ne "127.0.0.1") {
+    $env:REACT_NATIVE_PACKAGER_HOSTNAME = $lanIp
+    $env:EXPO_PUBLIC_API_URL = "http://$($lanIp):3002"
+    Write-Host "[Network] Bound Wi-Fi LAN IP: $lanIp (Metro: 8081, API: 3002)" -ForegroundColor Cyan
+}
+
 # 2. Monorepo Verification
 Write-Host "`n===============================================================================" -ForegroundColor Green
 Write-Host "[2/4] Running full project verification (YAML, API, Mobile, Security)..." -ForegroundColor Yellow
@@ -82,15 +90,40 @@ if ($dockerRunning) {
 Write-Host "  [Q] Quit (Done)" -ForegroundColor White
 Write-Host "-------------------------------------------------------------------------------" -ForegroundColor Green
 
+function Ensure-ApiServer {
+    $apiListening = $false
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $iar = $client.BeginConnect("127.0.0.1", 3002, $null, $null)
+        $success = $iar.AsyncWaitHandle.WaitOne(300, $false)
+        if ($success -and $client.Connected) {
+            $apiListening = $true
+            $client.EndConnect($iar)
+        }
+        $client.Close()
+    } catch {}
+
+    if (-not $apiListening) {
+        Write-Host "`n[Backend] Launching LandmarkNav API Server in background (http://localhost:3002)..." -ForegroundColor Cyan
+        Start-Process -FilePath "node.exe" -ArgumentList "apps/api/dist/standalone.js" -WorkingDirectory $PSScriptRoot -WindowStyle Minimized
+        Start-Sleep -Seconds 2
+    } else {
+        Write-Host "`n[Backend] Fastify API server active on http://localhost:3002" -ForegroundColor DarkGray
+    }
+}
+
 $choice = Read-Host "Select option [1/2/3/4/L/Q] (default: 1)"
 
 if ($choice -eq "2") {
+    Ensure-ApiServer
     Write-Host "`nStarting Expo Mobile Client (Expo Go mode)... (Press Ctrl+C to stop)`n" -ForegroundColor Cyan
     npm run start --workspace=@landmarknav/mobile
 } elseif ($choice -eq "3") {
+    Ensure-ApiServer
     Write-Host "`nStarting Expo Mobile Client in Tunnel Mode (Accessible from any network/phone)...`n" -ForegroundColor Cyan
     npm run start:tunnel --workspace=@landmarknav/mobile
 } elseif ($choice -eq "4") {
+    Ensure-ApiServer
     Write-Host "`nStarting Expo Web Client on http://localhost:8081...`n" -ForegroundColor Cyan
     npm run start:web --workspace=@landmarknav/mobile
 } elseif ($choice -eq "L" -and $dockerRunning) {

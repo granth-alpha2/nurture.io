@@ -19,6 +19,11 @@ if not exist ".env" (
     echo [.env] configuration detected.
 )
 
+for /f "tokens=*" %%i in ('node.exe scripts/detect-ip.mjs') do set LAN_IP=%%i
+set REACT_NATIVE_PACKAGER_HOSTNAME=%LAN_IP%
+set EXPO_PUBLIC_API_URL=http://%LAN_IP%:3002
+echo [Network] Bound Wi-Fi LAN IP: %LAN_IP% (Metro: 8081, API: 3002)
+
 echo.
 echo ===============================================================================
 echo [2/4] Running full project verification (YAML, API, Mobile, Security)...
@@ -88,6 +93,12 @@ echo ---------------------------------------------------------------------------
 set /p USER_CHOICE="Select option [1/2/3/4/L/Q] (default: 1): "
 
 if "%USER_CHOICE%"=="2" (
+    netstat -ano | findstr :3002 >nul
+    if errorlevel 1 (
+        echo [Backend] Launching LandmarkNav API Server in background [http://localhost:3002]...
+        start /min "LandmarkNav-API" node.exe apps/api/dist/standalone.js
+        timeout /t 2 /nobreak >nul
+    )
     echo.
     echo Starting Expo Mobile Development Client (Expo Go mode)...
     echo Press Ctrl+C at any time to exit the mobile server.
@@ -96,6 +107,12 @@ if "%USER_CHOICE%"=="2" (
 )
 
 if "%USER_CHOICE%"=="3" (
+    netstat -ano | findstr :3002 >nul
+    if errorlevel 1 (
+        echo [Backend] Launching LandmarkNav API Server in background [http://localhost:3002]...
+        start /min "LandmarkNav-API" node.exe apps/api/dist/standalone.js
+        timeout /t 2 /nobreak >nul
+    )
     echo.
     echo Starting Expo Mobile Development Client in Tunnel Mode...
     echo Press Ctrl+C at any time to exit the mobile server.
@@ -104,6 +121,12 @@ if "%USER_CHOICE%"=="3" (
 )
 
 if "%USER_CHOICE%"=="4" (
+    netstat -ano | findstr :3002 >nul
+    if errorlevel 1 (
+        echo [Backend] Launching LandmarkNav API Server in background [http://localhost:3002]...
+        start /min "LandmarkNav-API" node.exe apps/api/dist/standalone.js
+        timeout /t 2 /nobreak >nul
+    )
     echo.
     echo Starting Expo Web Client on http://localhost:8081...
     echo Press Ctrl+C at any time to exit the web server.

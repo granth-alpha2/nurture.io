@@ -8,21 +8,18 @@ export interface SpeechRecognitionModuleType {
   abort: () => void;
 }
 
-let nativeModule: SpeechRecognitionModuleType | null = null;
-let nativeHook: ((eventName: string, listener: (event: any) => void) => void) | null = null;
+let nativeModule: any = null;
 
 try {
-  // In Expo Go or Web, requireNativeModule('ExpoSpeechRecognition') throws at runtime.
-  // Catching this prevents the entire application from failing to mount in Expo Go.
-  const speechPkg = require('expo-speech-recognition');
-  if (speechPkg && speechPkg.ExpoSpeechRecognitionModule) {
-    nativeModule = speechPkg.ExpoSpeechRecognitionModule;
-    nativeHook = speechPkg.useSpeechRecognitionEvent;
+  // Check if native module is present without throwing
+  const { requireOptionalNativeModule } = require('expo');
+  const available = requireOptionalNativeModule?.('ExpoSpeechRecognition');
+  if (available) {
+    const pkg = require('expo-speech-recognition');
+    nativeModule = pkg.ExpoSpeechRecognitionModule ?? null;
   }
 } catch {
-  // Graceful fallback for Expo Go and unbundled native environments
   nativeModule = null;
-  nativeHook = null;
 }
 
 export const isNativeSpeechRecognitionSupported = Boolean(nativeModule);
@@ -70,15 +67,6 @@ export const SpeechRecognitionModule: SpeechRecognitionModuleType = {
 
 export function useSpeechRecognitionEvent(eventName: string, listener: (event: any) => void) {
   useEffect(() => {
-    // Keep hook lifecycle consistent
+    // Graceful no-op in Expo Go to protect React hook rules
   }, []);
-
-  if (nativeHook) {
-    try {
-      nativeHook(eventName, listener);
-    } catch {
-      // Fallback if event emitter is unavailable
-    }
-  }
 }
-
