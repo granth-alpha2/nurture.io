@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import type {
   Coordinate,
   LocalizationEstimate,
