@@ -1,5 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
+cd /d "%~dp0"
 title LandmarkNav - One-Click Build and Launch Suite
 color 0A
 
@@ -21,8 +22,8 @@ if not exist ".env" (
 
 for /f "tokens=*" %%i in ('node.exe scripts/detect-ip.mjs') do set LAN_IP=%%i
 set REACT_NATIVE_PACKAGER_HOSTNAME=%LAN_IP%
-set EXPO_PUBLIC_API_URL=http://%LAN_IP%:3002
-echo [Network] Bound Wi-Fi LAN IP: %LAN_IP% (Metro: 8081, API: 3002)
+set EXPO_PUBLIC_API_URL=http://%LAN_IP%:3000
+echo [Network] Bound Wi-Fi LAN IP: %LAN_IP% (Metro: 8081, API: 3000)
 
 echo.
 echo ===============================================================================
@@ -93,9 +94,9 @@ echo ---------------------------------------------------------------------------
 set /p USER_CHOICE="Select option [1/2/3/4/L/Q] (default: 1): "
 
 if "%USER_CHOICE%"=="2" (
-    netstat -ano | findstr :3002 >nul
+    netstat -ano | findstr :3000 >nul
     if errorlevel 1 (
-        echo [Backend] Launching LandmarkNav API Server in background [http://localhost:3002]...
+        echo [Backend] Launching LandmarkNav API Server in background [http://localhost:3000]...
         start /min "LandmarkNav-API" node.exe apps/api/dist/standalone.js
         timeout /t 2 /nobreak >nul
     )
@@ -107,9 +108,9 @@ if "%USER_CHOICE%"=="2" (
 )
 
 if "%USER_CHOICE%"=="3" (
-    netstat -ano | findstr :3002 >nul
+    netstat -ano | findstr :3000 >nul
     if errorlevel 1 (
-        echo [Backend] Launching LandmarkNav API Server in background [http://localhost:3002]...
+        echo [Backend] Launching LandmarkNav API Server in background [http://localhost:3000]...
         start /min "LandmarkNav-API" node.exe apps/api/dist/standalone.js
         timeout /t 2 /nobreak >nul
     )
@@ -121,9 +122,9 @@ if "%USER_CHOICE%"=="3" (
 )
 
 if "%USER_CHOICE%"=="4" (
-    netstat -ano | findstr :3002 >nul
+    netstat -ano | findstr :3000 >nul
     if errorlevel 1 (
-        echo [Backend] Launching LandmarkNav API Server in background [http://localhost:3002]...
+        echo [Backend] Launching LandmarkNav API Server in background [http://localhost:3000]...
         start /min "LandmarkNav-API" node.exe apps/api/dist/standalone.js
         timeout /t 2 /nobreak >nul
     )

@@ -15,7 +15,7 @@ for (const p of envPaths) {
   }
 }
 
-let targetPort = Number(process.env.PORT ?? (process.env.API_PORT ?? 3000));
+let targetPort = Number(process.env.PORT ?? (process.env.API_PORT ?? 3002));
 const host = process.env.HOST ?? '0.0.0.0';
 
 const repository = new MemoryNavigationRepository();
@@ -30,7 +30,7 @@ try {
   address = await app.listen({ port: targetPort, host });
 } catch (error: any) {
   if (error.code === 'EADDRINUSE' || error.code === 'EACCES') {
-    targetPort = 3002;
+    targetPort = targetPort === 3002 ? 3000 : 3002;
     console.log(`Port busy or reserved. Retrying on fallback port ${targetPort}...`);
     address = await app.listen({ port: targetPort, host });
   } else {

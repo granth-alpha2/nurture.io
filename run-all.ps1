@@ -1,4 +1,5 @@
 # LandmarkNav - Autonomous One-Click Runner (PowerShell)
+Set-Location $PSScriptRoot
 $Host.UI.RawUI.WindowTitle = "LandmarkNav - One-Click Build and Launch Suite"
 
 Write-Host "===============================================================================" -ForegroundColor Green
@@ -22,8 +23,8 @@ if (-not (Test-Path ".env")) {
 $lanIp = & node.exe scripts/detect-ip.mjs
 if ($lanIp -and $lanIp -ne "127.0.0.1") {
     $env:REACT_NATIVE_PACKAGER_HOSTNAME = $lanIp
-    $env:EXPO_PUBLIC_API_URL = "http://$($lanIp):3002"
-    Write-Host "[Network] Bound Wi-Fi LAN IP: $lanIp (Metro: 8081, API: 3002)" -ForegroundColor Cyan
+    $env:EXPO_PUBLIC_API_URL = "http://$($lanIp):3000"
+    Write-Host "[Network] Bound Wi-Fi LAN IP: $lanIp (Metro: 8081, API: 3000)" -ForegroundColor Cyan
 }
 
 # 2. Monorepo Verification
@@ -94,7 +95,7 @@ function Ensure-ApiServer {
     $apiListening = $false
     try {
         $client = New-Object System.Net.Sockets.TcpClient
-        $iar = $client.BeginConnect("127.0.0.1", 3002, $null, $null)
+        $iar = $client.BeginConnect("127.0.0.1", 3000, $null, $null)
         $success = $iar.AsyncWaitHandle.WaitOne(300, $false)
         if ($success -and $client.Connected) {
             $apiListening = $true
@@ -104,11 +105,11 @@ function Ensure-ApiServer {
     } catch {}
 
     if (-not $apiListening) {
-        Write-Host "`n[Backend] Launching LandmarkNav API Server in background (http://localhost:3002)..." -ForegroundColor Cyan
+        Write-Host "`n[Backend] Launching LandmarkNav API Server in background (http://localhost:3000)..." -ForegroundColor Cyan
         Start-Process -FilePath "node.exe" -ArgumentList "apps/api/dist/standalone.js" -WorkingDirectory $PSScriptRoot -WindowStyle Minimized
         Start-Sleep -Seconds 2
     } else {
-        Write-Host "`n[Backend] Fastify API server active on http://localhost:3002" -ForegroundColor DarkGray
+        Write-Host "`n[Backend] Fastify API server active on http://localhost:3000" -ForegroundColor DarkGray
     }
 }
 

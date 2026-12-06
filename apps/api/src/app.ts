@@ -21,13 +21,14 @@ import { MultiSignalFusionEngine } from './domain/fusion-engine.js';
 import type { NavigationRepository } from './infra/repository.js';
 import { MemoryNavigationRepository } from './infra/repository.js';
 import { SimulatedMapsProvider } from './providers/simulated-maps.js';
+import { GoogleMapsProvider } from './providers/google-maps.js';
 
 const gpsAccuracyLimitMeters = 25;
 const routeCorridorMeters = 40;
 
 interface AppOptions {
   repository?: NavigationRepository;
-  mapsProvider?: SimulatedMapsProvider;
+  mapsProvider?: SimulatedMapsProvider | GoogleMapsProvider;
   checkCacheHealth?: () => Promise<void>;
   logger?: boolean;
   enableVisualFusion?: boolean;
@@ -119,7 +120,10 @@ function parseUuidParam(
 
 export async function buildApp(options: AppOptions = {}): Promise<FastifyInstance> {
   const repository = options.repository ?? new MemoryNavigationRepository();
-  const maps = options.mapsProvider ?? new SimulatedMapsProvider();
+  const maps = options.mapsProvider
+    ?? (process.env.GOOGLE_MAPS_API_KEY || process.env.MAPS_PROVIDER === 'google'
+      ? new GoogleMapsProvider()
+      : new SimulatedMapsProvider());
   const enableVisualFusion = options.enableVisualFusion ?? (process.env.ENABLE_VISUAL_FUSION === 'true');
   const fusionEngine = new MultiSignalFusionEngine();
   const idempotency = new IdempotencyCache();
@@ -147,11 +151,11 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   });
 
   await app.register(cors, {
-    origin: process.env.CORS_ORIGIN?.split(',').map((value) => value.trim()).filter(Boolean) ?? [
-      'http://localhost:8081',
-      'http://127.0.0.1:8081',
-    ],
+    origin: process.env.CORS_ORIGIN
+      ? process.env.CORS_ORIGIN.split(',').map((value) => value.trim()).filter(Boolean)
+      : true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    credentials: true,
   });
   await app.register(rateLimit, {
     max: 120,
@@ -241,7 +245,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     const near = input.near ?? { latitude: 12.9716, longitude: 77.5946 };
     return reply.send({
       mode: 'SIMULATED',
-      results: maps.searchPlaces(input.query, near),
+      results: await maps.searchPlaces(input.query, near),
     });
   });
 
@@ -263,7 +267,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       : null;
     const fingerprint = hashRequest(input);
     const createRoute = async () => {
-      const route = maps.walkingRoute(input.origin, input.destination);
+      const route = await maps.walkingRoute(input.origin, input.destination);
       await repository.saveRoute(route);
       return route;
     };
